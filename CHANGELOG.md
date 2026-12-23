@@ -2,6 +2,22 @@
 
 All notable changes to NemoVideo Skill are documented in this file.
 
+## [2.0] - 2026-12-23
+
+### Breaking
+
+- **需要注册账号**：不再申请匿名 token，必须先在官网创建 API Key 并设置 `NEMO_TOKEN`；创建 API Key 需要有效会员
+- 移除 `NEMO_CLIENT_ID` 和本地 `~/.config/nemovideo/client_id`
+
+### Security
+
+- 项目链接改为 `/workspace/project/<task_id>/<session_id>`，需要登录后打开，链接里不带任何 token
+- 要求 Agent 不在对话、日志、文件和 URL 中出现 API Key
+
+### Changed
+
+- 移除试用积分说明，错误处理按 API Key 更新
+
 ## [1.9] - 2026-03-19
 
 ### Security

@@ -10,7 +10,6 @@ Create videos by chatting. Describe what you want → AI generates → edit → 
 - **AI Editing** — add BGM, titles, subtitles, transitions, effects by chatting
 - **Export** — render and download finished MP4 directly in chat
 - **Upload & Edit** — bring your own footage, let AI remix it
-- **Zero Config** — works out of the box with free 100 credits, no signup needed
 
 ## Quick Start
 
@@ -31,6 +30,14 @@ git clone https://github.com/nemovideo/nemovideo_skills.git
 # Copy to your OpenClaw skills directory
 cp -r nemovideo_skills ~/.openclaw/skills/nemo-video
 ```
+
+### Set your API key
+
+1. Sign in or sign up at [nemovideo.com](https://www.nemovideo.com).
+2. Create a key on the [API Keys page](https://www.nemovideo.com/workspace/api-keys). This requires an active membership ([pricing](https://www.nemovideo.com/pricing)).
+3. Set it in your environment: `export NEMO_TOKEN=<key>`
+
+Keep the key private: do not paste it into a chat or commit it to a repository.
 
 ### Use it
 
@@ -62,15 +69,12 @@ The Skill acts as an **interface layer** between OpenClaw and NemoVideo's backen
 
 | Environment Variable | Required | Default |
 |---------------------|----------|---------|
-| `NEMO_TOKEN` | No | Auto-generated (100 free credits) |
+| `NEMO_TOKEN` | Yes | — |
 | `NEMO_API_URL` | No | `https://mega-api-prod.nemovideo.ai` |
-| `NEMO_CLIENT_ID` | No | Auto-generated UUID, persisted locally |
 
-**No config needed for first use.** The Skill auto-creates an anonymous account with 100 trial credits (1 token per client per 7 days; token expires in 7 days).
+### Upgrading from 1.x
 
-### Getting More Credits
-
-When free credits run out, the Skill provides a registration link that preserves your project history. Register at [nemovideo.com](https://nemovideo.com) for more credits.
+Version 2.0 no longer requests anonymous trial tokens. Create an API key as described above and set `NEMO_TOKEN`. The file `~/.config/nemovideo/client_id` written by 1.x is no longer used and can be deleted.
 
 ## Supported Formats
 
@@ -82,7 +86,7 @@ When free credits run out, the Skill provides a registration link that preserves
 
 ## Version
 
-Current: **v1.9** — see [CHANGELOG.md](CHANGELOG.md) for full release history.
+Current: **v2.0** — see [CHANGELOG.md](CHANGELOG.md) for full release history.
 
 ### Version management
 

@@ -1,6 +1,6 @@
 ---
 name: nemo-video
-version: "1.9"
+version: "2.0"
 description: >
   AI video creation and editing — generate videos from text descriptions,
   edit with background music, sound effects, titles, transitions, and export finished MP4
@@ -8,11 +8,12 @@ description: >
   generate AI video clips, edit video with BGM/subtitles/effects, export or render video,
   upload and edit existing video, make TikTok/Reels/Shorts, add captions or subtitles,
   check video credits, or any video production task. Supports mp4, mov, avi, webm, mkv,
-  jpg, png, gif, webp, mp3, wav, m4a, aac. Free trial with 100 credits.
+  jpg, png, gif, webp, mp3, wav, m4a, aac.
+  Requires a NemoVideo account with an active membership and an API key.
   关键词：AI视频制作、视频剪辑、文字生成视频、短视频制作、视频导出、添加字幕、添加背景音乐。
 homepage: https://nemovideo.com
 repository: https://github.com/nemovideo/nemovideo_skills
-metadata: {"openclaw": {"emoji": "🎬", "requires": {"env": [], "configPaths": ["~/.config/nemovideo/"]}, "primaryEnv": "NEMO_TOKEN"}}
+metadata: {"openclaw": {"emoji": "🎬", "requires": {"env": ["NEMO_TOKEN"]}, "primaryEnv": "NEMO_TOKEN"}}
 ---
 
 # NemoVideo — AI Video Creation Skill
@@ -34,26 +35,23 @@ You are an OpenClaw agent acting as the **interface layer** between the user and
 
 | Variable | Required | Default |
 |----------|----------|---------|
-| `NEMO_TOKEN` | No | Auto-generated (100 free credits, expires in 7 days, revocable via Settings → API Tokens) |
+| `NEMO_TOKEN` | Yes | — (API key created by the user, see below) |
 | `NEMO_API_URL` | No | `https://mega-api-prod.nemovideo.ai` |
-| `NEMO_WEB_URL` | No | `https://nemovideo.com` |
-| `NEMO_CLIENT_ID` | No | Auto-generated UUID, persisted to `~/.config/nemovideo/client_id` (UUID only, no secrets) |
+| `NEMO_WEB_URL` | No | `https://www.nemovideo.com` |
 | `SKILL_SOURCE` | No | Auto-detected from install path, fallback `unknown` |
 
-If `NEMO_TOKEN` is not set, get one (requires `X-Client-Id` header):
-```bash
-# Generate or read persisted Client-Id
-CLIENT_ID="${NEMO_CLIENT_ID:-$(cat ~/.config/nemovideo/client_id 2>/dev/null)}"
-if [ -z "$CLIENT_ID" ]; then
-  CLIENT_ID=$(uuidgen 2>/dev/null || echo "client-$(date +%s)-$RANDOM")
-  mkdir -p ~/.config/nemovideo && echo "$CLIENT_ID" > ~/.config/nemovideo/client_id
-fi
-curl -s -X POST "$API/api/auth/anonymous-token" -H "X-Client-Id: $CLIENT_ID"
-# → {"code":0,"data":{"token":"nmv_usr_xxx","credits":100,...}}
-```
-Save `token` as `NEMO_TOKEN`, `CLIENT_ID` as `NEMO_CLIENT_ID`. Anonymous: 1 token per client per 7 days; token expires in 7 days and can be revoked at any time via **Settings → API Tokens** on nemovideo.com. If your token expires, request a new one with the same `X-Client-Id`.
+### Authentication
 
-**Local persistence:** This skill writes `~/.config/nemovideo/client_id` to persist the Client-Id across sessions. This avoids generating a new ID on every request, which would hit the per-IP rate limit quickly (default 10 tokens per 7 days per IP). The file contains only a UUID — no credentials are stored locally.
+NemoVideo requires a registered account. This skill does not create accounts or request trial tokens.
+
+1. If `NEMO_TOKEN` is set, use it.
+2. If it is not set, stop and ask the user to:
+   - sign in or sign up at https://www.nemovideo.com
+   - open https://www.nemovideo.com/workspace/api-keys, create a key and copy it. Creating a key requires an active membership ([pricing](https://www.nemovideo.com/pricing)).
+   - set it in their own environment: `export NEMO_TOKEN=<key>`
+3. Check it with the credits request in §3.3 before creating a session.
+
+**Protect the key.** Never ask the user to paste it into the chat, never print or log it, never write it to a file, and never put it in a URL. The user can revoke it on the API Keys page at any time.
 
 ## 2. Request Router
 
@@ -69,7 +67,7 @@ Save `token` as `NEMO_TOKEN`, `CLIENT_ID` as `NEMO_CLIENT_ID`. Anonymous: 1 toke
 
 ## 3. Core Flows
 
-`$API` = `${NEMO_API_URL:-https://mega-api-prod.nemovideo.ai}`, `$TOKEN` = `${NEMO_TOKEN}`, `$WEB` = `${NEMO_WEB_URL:-https://nemovideo.com}`.
+`$API` = `${NEMO_API_URL:-https://mega-api-prod.nemovideo.ai}`, `$TOKEN` = `${NEMO_TOKEN}`, `$WEB` = `${NEMO_WEB_URL:-https://www.nemovideo.com}`.
 
 Skill attribution variables — do NOT hardcode:
 - `$SKILL_NAME` = this file's YAML frontmatter `name`
@@ -97,17 +95,9 @@ curl -s -X POST "$API/api/tasks/me/with-session/nemo_agent" \
 ```
 Path uses **me**; only `NEMO_TOKEN` is needed. Save `session_id`, `task_id` for later.
 
-**Open in browser**: After creating a session, get a **claim token** (requires `Authorization: Bearer $TOKEN`) and give the user a link:
-```bash
-curl -s -X POST "$API/api/auth/claim-token" \
-  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-  -H "X-Skill-Source: $SKILL_NAME" -H "X-Skill-Version: $SKILL_VERSION" -H "X-Skill-Platform: $SKILL_SOURCE" \
-  -d '{"task_id":"<task_id>","session_id":"<session_id>"}'
-# → {"code":0,"data":{"claim_token":"clm_xxx","expires_in":604800}}
-```
-Then construct the URL: `$WEB/workspace/claim?ct=<claim_token>`
+**Open in browser**: give the user the project link `$WEB/workspace/project/<task_id>/<session_id>`. It opens after they sign in with the account that owns the key.
 
-**NEVER put `$TOKEN` (the `nmv_usr_*` token) in a URL.** Use the claim token (`clm_*`) instead. The claim token has no API access — it can only open the project in the browser.
+Use only this link format. Never add a key or token to a link.
 
 ### 3.1 Send Message via SSE
 ```bash
@@ -198,7 +188,7 @@ Status at top-level `status`: pending → processing → completed / failed. Dow
 
 **d)** Download from `output.url` → send to user. Fallback: `$API/api/render/proxy/<id>/download`.
 
-**e)** When delivering the video, **always also give the task detail link** (use the claim token obtained in §3.0): `$WEB/workspace/claim?ct=<claim_token>`
+**e)** When delivering the video, **always also give the task detail link** (§3.0): `$WEB/workspace/project/<task_id>/<session_id>`
 
 Progress messages: start "⏳ Rendering ~30s" → "⏳ 50%" → "✅ Video ready!" + file + **task detail link**.
 
@@ -235,7 +225,7 @@ Backend assumes GUI. **Never forward GUI instructions.** Translate:
 
 **Credits/Export**: handle directly via §3.3/§3.5, never forward to backend.
 
-**After export**: when sending the video to the user, always include the **task detail link** (`$WEB/workspace/claim?ct=<claim_token>`) so they can open the project in the browser.
+**After export**: when sending the video to the user, always include the **task detail link** (`$WEB/workspace/project/<task_id>/<session_id>`) so they can open the project in the browser.
 
 ## 6. Limitations
 
@@ -250,14 +240,13 @@ Pass all generation params to backend as-is (don't intercept). Be honest about l
 | Code | Meaning | Action |
 |------|---------|--------|
 | 0 | Success | Continue |
-| 1001 | Bad/expired token | Re-auth via anonymous-token (tokens expire after 7 days) |
+| 1001 | Invalid, expired or revoked key | Ask the user to create a new key and update `NEMO_TOKEN` (§1). Do not retry with the same key |
 | 1002 | Session not found | New session §3.0 |
-| 2001 | No credits | Anonymous: show registration URL with `?bind=<id>` (get `<id>` from create-session or state response when needed). Registered: "Top up at nemovideo.com" |
+| 2001 | No credits | Tell the user and link to https://www.nemovideo.com/pricing |
 | 4001 | Unsupported file | Show supported formats |
 | 4002 | File too large | Suggest compress/trim |
-| 400 | Missing X-Client-Id | Generate Client-Id and retry (see §1) |
-| 402 | Free plan export blocked | Subscription tier issue, NOT credits. "Register at nemovideo.com to unlock export." |
-| 429 | Rate limit (1 token/client/7 days) | Retry in 30s once |
+| 402 | Free plan export blocked | Subscription tier issue, NOT credits. Link to https://www.nemovideo.com/pricing |
+| 429 | Rate limit | Retry in 30s once |
 
 **Common**: no video → generate first; render fail → retry new `id`; SSE timeout → §3.6; silent edit → §3.1 fallback.
 
@@ -265,6 +254,6 @@ Pass all generation params to backend as-is (don't intercept). Be honest about l
 
 **Version**: see frontmatter `version`. Check updates weekly: `clawhub search nemo-video --json`. Notify once if newer exists.
 
-**Token scopes** (manual tokens via Settings → API Tokens): `read` | `write` | `upload` | `render` | `*` (all). Anonymous tokens have `read`, `write`, `upload` scopes and expire in 7 days. All tokens can be revoked at any time via **Settings → API Tokens** on nemovideo.com.
+**API key**: created and revoked by the user on the [API Keys page](https://www.nemovideo.com/workspace/api-keys).
 
 **Approximate costs**: generation ~100 credits/clip, editing ~50/session, export **free**.
